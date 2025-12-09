@@ -7,9 +7,9 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
-from torch.utils.tensorboard import SummaryWriter
 from torch.utils.data import DataLoader
 from torchvision import transforms
+import wandb
 from transformers import get_linear_schedule_with_warmup
 from compressai.datasets import ImageFolder
 from utils.logger import setup_logger
@@ -51,7 +51,20 @@ def main():
 
     logger_train = logging.getLogger('train')
     logger_val = logging.getLogger('val')
-    tb_logger = SummaryWriter(log_dir='./tb_logger/' + args.experiment)
+    wandb_run = None
+    if args.wandb_mode != "disabled":
+        wandb_config = {**vars(args), **{f"model/{k}": v for k, v in dict(config).items()}}
+        wandb_run = wandb.init(
+            project=args.wandb_project,
+            entity=args.wandb_entity,
+            mode=args.wandb_mode,
+            name=args.experiment,
+            config=wandb_config
+        )
+
+    def log_metrics(metrics, step=None):
+        if wandb_run is not None:
+            wandb.log(metrics, step=step)
 
     if not os.path.exists(os.path.join('./experiments', args.experiment, 'checkpoints')):
         os.makedirs(os.path.join('./experiments', args.experiment, 'checkpoints'))
@@ -87,6 +100,8 @@ def main():
     if args.cuda and torch.cuda.device_count() > 1:
         net = CustomDataParallel(net)
     net = net.to(device)
+    if wandb_run is not None:
+        wandb.watch(net, log="all", log_freq=100)
     optimizer, aux_optimizer = configure_optimizers(net, args)
     # lr_scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, "min")
     warmup_steps = len(train_dataloader) * 1
@@ -132,13 +147,13 @@ def main():
             epoch,
             args.clip_max_norm,
             logger_train,
-            tb_logger,
+            log_metrics,
             current_step,
             lr_scheduler
         )
 
         save_dir = os.path.join('./experiments', args.experiment, 'val_images', '%03d' % (epoch + 1))
-        loss = test_one_epoch(epoch, test_dataloader, net, criterion, save_dir, logger_val, tb_logger)
+        loss = test_one_epoch(epoch, test_dataloader, net, criterion, save_dir, logger_val, log_metrics)
 
         is_best = loss < best_loss
         best_loss = min(loss, best_loss)
@@ -159,6 +174,8 @@ def main():
             )
             if is_best:
                 logger_val.info('best checkpoint saved.')
+    if wandb_run is not None:
+        wandb_run.finish()
 
 if __name__ == '__main__':
     main()

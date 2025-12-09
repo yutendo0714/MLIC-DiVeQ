@@ -6,7 +6,7 @@ from utils.metrics import compute_metrics
 from utils.utils import *
 
 
-def test_one_epoch(epoch, test_dataloader, model, criterion, save_dir, logger_val, tb_logger):
+def test_one_epoch(epoch, test_dataloader, model, criterion, save_dir, logger_val, log_metrics):
     model.eval()
     device = next(model.parameters()).device
 
@@ -43,11 +43,14 @@ def test_one_epoch(epoch, test_dataloader, model, criterion, save_dir, logger_va
             rec.save(os.path.join(save_dir, '%03d_rec.png' % i))
             img.save(os.path.join(save_dir, '%03d_gt.png' % i))
 
-    tb_logger.add_scalar('{}'.format('[val]: loss'), loss.avg, epoch + 1)
-    tb_logger.add_scalar('{}'.format('[val]: bpp_loss'), bpp_loss.avg, epoch + 1)
-    tb_logger.add_scalar('{}'.format('[val]: psnr'), psnr.avg, epoch + 1)
-    tb_logger.add_scalar('{}'.format('[val]: ms-ssim'), ms_ssim.avg, epoch + 1)
-
+    if log_metrics is not None:
+        val_metrics = {
+            "val/loss": loss.avg,
+            "val/bpp_loss": bpp_loss.avg,
+            "val/psnr": psnr.avg,
+            "val/ms_ssim": ms_ssim.avg,
+            "val/aux_loss": aux_loss.avg,
+        }
     if out_criterion["mse_loss"] is not None:
         logger_val.info(
             f"Test epoch {epoch}: Average losses: "
@@ -58,7 +61,8 @@ def test_one_epoch(epoch, test_dataloader, model, criterion, save_dir, logger_va
             f"PSNR: {psnr.avg:.6f} | "
             f"MS-SSIM: {ms_ssim.avg:.6f}"
         )
-        tb_logger.add_scalar('{}'.format('[val]: mse_loss'), mse_loss.avg, epoch + 1)
+        if log_metrics is not None:
+            val_metrics["val/mse_loss"] = mse_loss.avg
     if out_criterion["ms_ssim_loss"] is not None:
         logger_val.info(
             f"Test epoch {epoch}: Average losses: "
@@ -69,7 +73,11 @@ def test_one_epoch(epoch, test_dataloader, model, criterion, save_dir, logger_va
             f"PSNR: {psnr.avg:.6f} | "
             f"MS-SSIM: {ms_ssim.avg:.6f}"
         )
-        tb_logger.add_scalar('{}'.format('[val]: ms_ssim_loss'), ms_ssim_loss.avg, epoch + 1)
+        if log_metrics is not None:
+            val_metrics["val/ms_ssim_loss"] = ms_ssim_loss.avg
+
+    if log_metrics is not None:
+        log_metrics(val_metrics, step=epoch + 1)
 
     return loss.avg
 

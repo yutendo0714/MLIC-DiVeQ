@@ -106,6 +106,25 @@ def train_options():
         help="gradient clipping max norm (default: %(default)s",
     )
     parser.add_argument(
+        "--wandb-project",
+        type=str,
+        default="MLICPlusPlus",
+        help="Weights & Biases project name (default: %(default)s)"
+    )
+    parser.add_argument(
+        "--wandb-entity",
+        type=str,
+        default=None,
+        help="Weights & Biases entity/user (default: %(default)s)"
+    )
+    parser.add_argument(
+        "--wandb-mode",
+        type=str,
+        default="online",
+        choices=["online", "offline", "disabled"],
+        help="Weights & Biases mode (default: %(default)s)"
+    )
+    parser.add_argument(
         "-c",
         "--checkpoint",
         default=None,

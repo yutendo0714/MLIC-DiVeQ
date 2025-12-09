@@ -4,7 +4,16 @@ import torch.nn.functional as F
 
 
 def train_one_epoch(
-    model, criterion, train_dataloader, optimizer, aux_optimizer, epoch, clip_max_norm, logger_train, tb_logger, current_step
+    model,
+    criterion,
+    train_dataloader,
+    optimizer,
+    aux_optimizer,
+    epoch,
+    clip_max_norm,
+    logger_train,
+    log_metrics,
+    current_step,
 ):
     model.train()
     device = next(model.parameters()).device
@@ -28,15 +37,18 @@ def train_one_epoch(
         aux_optimizer.step()
 
         current_step += 1
-        if current_step % 100 == 0:
-            tb_logger.add_scalar('{}'.format('[train]: loss'), out_criterion["loss"].item(), current_step)
-            tb_logger.add_scalar('{}'.format('[train]: bpp_loss'), out_criterion["bpp_loss"].item(), current_step)
-            tb_logger.add_scalar('{}'.format('[train]: lr'), optimizer.param_groups[0]['lr'], current_step)
-            tb_logger.add_scalar('{}'.format('[train]: aux_loss'), aux_loss.item(), current_step)
+        if current_step % 100 == 0 and log_metrics is not None:
+            train_metrics = {
+                "train/loss": out_criterion["loss"].item(),
+                "train/bpp_loss": out_criterion["bpp_loss"].item(),
+                "train/lr": optimizer.param_groups[0]['lr'],
+                "train/aux_loss": aux_loss.item(),
+            }
             if out_criterion["mse_loss"] is not None:
-                tb_logger.add_scalar('{}'.format('[train]: mse_loss'), out_criterion["mse_loss"].item(), current_step)
+                train_metrics["train/mse_loss"] = out_criterion["mse_loss"].item()
             if out_criterion["ms_ssim_loss"] is not None:
-                tb_logger.add_scalar('{}'.format('[train]: ms_ssim_loss'), out_criterion["ms_ssim_loss"].item(), current_step)
+                train_metrics["train/ms_ssim_loss"] = out_criterion["ms_ssim_loss"].item()
+            log_metrics(train_metrics, step=current_step)
 
         if i % 100 == 0:
             if out_criterion["ms_ssim_loss"] is None:
@@ -64,7 +76,17 @@ def train_one_epoch(
 
 
 def warmup_one_epoch(
-    model, criterion, train_dataloader, optimizer, aux_optimizer, epoch, clip_max_norm, logger_train, tb_logger, current_step, lr_scheduler
+    model,
+    criterion,
+    train_dataloader,
+    optimizer,
+    aux_optimizer,
+    epoch,
+    clip_max_norm,
+    logger_train,
+    log_metrics,
+    current_step,
+    lr_scheduler,
 ):
     model.train()
     device = next(model.parameters()).device
@@ -89,15 +111,18 @@ def warmup_one_epoch(
         aux_optimizer.step()
 
         current_step += 1
-        if current_step % 100 == 0:
-            tb_logger.add_scalar('{}'.format('[train]: loss'), out_criterion["loss"].item(), current_step)
-            tb_logger.add_scalar('{}'.format('[train]: bpp_loss'), out_criterion["bpp_loss"].item(), current_step)
-            tb_logger.add_scalar('{}'.format('[train]: lr'), optimizer.param_groups[0]['lr'], current_step)
-            tb_logger.add_scalar('{}'.format('[train]: aux_loss'), aux_loss.item(), current_step)
+        if current_step % 100 == 0 and log_metrics is not None:
+            train_metrics = {
+                "train/loss": out_criterion["loss"].item(),
+                "train/bpp_loss": out_criterion["bpp_loss"].item(),
+                "train/lr": optimizer.param_groups[0]['lr'],
+                "train/aux_loss": aux_loss.item(),
+            }
             if out_criterion["mse_loss"] is not None:
-                tb_logger.add_scalar('{}'.format('[train]: mse_loss'), out_criterion["mse_loss"].item(), current_step)
+                train_metrics["train/mse_loss"] = out_criterion["mse_loss"].item()
             if out_criterion["ms_ssim_loss"] is not None:
-                tb_logger.add_scalar('{}'.format('[train]: ms_ssim_loss'), out_criterion["ms_ssim_loss"].item(), current_step)
+                train_metrics["train/ms_ssim_loss"] = out_criterion["ms_ssim_loss"].item()
+            log_metrics(train_metrics, step=current_step)
 
         if i % 100 == 0:
             if out_criterion["ms_ssim_loss"] is None:
